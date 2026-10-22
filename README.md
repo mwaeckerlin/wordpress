@@ -60,10 +60,21 @@ The runtime user of both images comes from the base images and is not root. When
     - `WORDPRESS_DB_CHARSET`: default `utf8mb4`, typically keep.
     - `WORDPRESS_DB_COLLATE`: default empty (WordPress picks a sensible collate), typically keep.
     - `WORDPRESS_DEBUG`: Simple debug control (default: `false`).
-      - `false`/empty/`0`: Debug completely off.
-      - `true`/`on`/`yes`/`1`: Debug on, errors go to the container log (stderr).
-      - `log`: Debug on, writes errors to `wp-content/debug.log` (recommended for analysis).
-    - `WORDPRESS_DEBUG_LOG`: Optional log file path (e.g. `wp-content/logs/debug.log`); used when debug mode is `log`.
+      - `false`/empty/`0`/`off`/`no`: Debug completely off.
+      - `true`/`on`/`yes`/`1`/`display`: Debug on, errors go to the container log (stderr).
+      - `log`/`all`: Debug on, writes errors to `wp-content/debug.log` (recommended for analysis).
+      - Errors are never shown in the browser, also with `display` and `all`. Any other value leaves debug off and is named in the container log.
+    - `WORDPRESS_DEBUG_LOG`: Optional log file path (e.g. `wp-content/logs/debug.log`); setting it switches debug on and writes there.
+    - `WORDPRESS_DISALLOW_FILE_MODS`: default `false`, the administrator may install and update plugins, themes and language packs; `true` forbids it, for an installation whose code comes only from the image and the volume.
+    - `WORDPRESS_MEMORY_LIMIT`: memory WordPress asks for (`WP_MEMORY_LIMIT`), such as `256M`; default empty, WordPress keeps its own limit. WordPress never lowers the PHP limit `MEMORY_LIMIT` below.
+  - PHP limits, inherited from [mwaeckerlin/php-fpm] and documented there:
+    - `MEMORY_LIMIT`: `memory_limit`, default `512M`
+    - `UPLOAD_MAX_FILESIZE`: `upload_max_filesize`, default `10G`
+    - `POST_MAX_SIZE`: `post_max_size`, default `100G`
+    - `MAX_FILE_UPLOADS`: `max_file_uploads`, default `1000`
+    - `MAX_EXECUTION_TIME`: `max_execution_time` in seconds, default `30`
+    - `MAX_INPUT_TIME`: `max_input_time` in seconds, default `60`
+    - `MAX_CHILDREN`: `pm.max_children`, the number of PHP processes, default `50`
   - Salt and Session Secrets: persisted at first run (only evaluated at the very first start)
     - `WORDPRESS_AUTH_KEY`, `WORDPRESS_SECURE_AUTH_KEY`, `WORDPRESS_LOGGED_IN_KEY`, `WORDPRESS_NONCE_KEY`, `WORDPRESS_AUTH_SALT`, `WORDPRESS_SECURE_AUTH_SALT`, `WORDPRESS_LOGGED_IN_SALT`, `WORDPRESS_NONCE_SALT`: cryptographic keys and salts that sign the login cookies. Unset, they are generated at random on the first start and kept in `/app/wp-secrets`; set them only to bring your own unique secrets.
 
@@ -216,7 +227,7 @@ Control WordPress debugging via `WORDPRESS_DEBUG` without touching code:
 
 - What is "log"? Writes errors to `wp-content/debug.log` inside the WordPress folder. No UI impact; ideal for production analysis.
 - Errors are never shown in the browser: the php-fpm base forces `display_errors` off, so debug output only ever goes to a log (the container log or the WP debug log).
-- Custom log path: set `WORDPRESS_DEBUG_LOG=wp-content/logs/debug.log` (or an absolute path) when using `log`.
+- Custom log path: set `WORDPRESS_DEBUG_LOG=wp-content/logs/debug.log` (or an absolute path); it switches debug on by itself.
 
 Typical setups:
 
@@ -242,6 +253,6 @@ services:
 Quick checks:
 
 ```bash
-# View the log when WORDPRESS_DEBUG=log
-docker exec -it wordpress-php-fpm sh -lc 'tail -n 200 /app/wp-content/debug.log'
+# View the log when WORDPRESS_DEBUG=log; the image has no shell, the PHP CLI reads the file
+docker exec wordpress-php-fpm /usr/bin/php -r 'readfile("/app/wp-content/debug.log");'
 ```

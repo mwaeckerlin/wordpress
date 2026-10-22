@@ -1,6 +1,6 @@
 {
   "name": "@mwaeckerlin/wordpress",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "workspaces": [
     "nginx",
     "php-fpm"
@@ -11,7 +11,7 @@
     "start:daemon": "docker compose up -d --build --force-recreate --remove-orphans",
     "start:dev": "docker compose up --build --force-recreate --remove-orphans",
     "stop": "docker compose down",
-    "test": "npm run test:image",
-    "test:image": "npm run build --workspaces --if-present && bash tests/image-contract.sh mwaeckerlin/wordpress-nginx mwaeckerlin/wordpress-php-fpm"
+    "test": "npm --prefix nginx test && npm --prefix php-fpm test && npm run test:image",
+    "test:image": "npm --prefix nginx run build && npm --prefix php-fpm run build && bash tests/image-contract.sh mwaeckerlin/wordpress-nginx mwaeckerlin/wordpress-php-fpm"
   }
 }
