@@ -1,5 +1,8 @@
 # Changelog
 
+- 2026-10-22 **1.0.2**
+    - wordpress-php-fpm 1.0.3: session upload progress and fatal error backtraces stay off and locked, as mwaeckerlin/php-fpm sets them against CVE-2026-109618 and CVE-2026-109619, proven in the image itself
+
 - 2026-10-22 **1.0.1**
     - wordpress-php-fpm 1.0.2: `WORDPRESS_DEBUG: all` of the development stack writes the WordPress debug log again instead of switching debugging off; REST URLs carry the external address also with another `NGINX_HOST`; new settings `WORDPRESS_DISALLOW_FILE_MODS` and `WORDPRESS_MEMORY_LIMIT`
     - wordpress-nginx 1.0.2: `PHP_FPM_HOST` defaults to `wordpress-php-fpm`, the php-fpm service of the examples
