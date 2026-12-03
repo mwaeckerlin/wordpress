@@ -1,6 +1,6 @@
 {
   "name": "@mwaeckerlin/wordpress",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "workspaces": [
     "nginx",
     "php-fpm"

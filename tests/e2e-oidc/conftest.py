@@ -15,6 +15,7 @@ E2E_USER = os.environ.get("E2E_USER", "e2e-user")
 E2E_USER_PASSWORD = os.environ.get("E2E_USER_PASSWORD", "")
 WRONG_CLIENT_SECRET = os.environ.get("E2E_WRONG_CLIENT_SECRET", "")
 CLIENT_SECRET = os.environ.get("E2E_CLIENT_SECRET", "")
+FAKE_IDP_URL = os.environ.get("FAKE_IDP_URL", "http://fake-idp:8000")
 
 ADMIN_USER = "e2e-admin"
 ADMIN_PASSWORD = "e2e-Admin-Password-4711"
@@ -43,10 +44,12 @@ def wait_for(url: str, accepted) -> None:
 
 
 def is_login_page(response) -> bool:
-    """The login form, or on a site that is not installed yet the redirect to its installation."""
+    """The login form, or on a site that is not installed yet the redirect to its installation,
+    or with the login type auto the redirect to the authorization endpoint of the identity provider."""
     if response.status_code == 200:
         return 'name="loginform"' in response.text
-    return response.status_code == 302 and "/wp-admin/install.php" in response.headers.get("Location", "")
+    location = response.headers.get("Location", "")
+    return response.status_code == 302 and ("/wp-admin/install.php" in location or "/application/o/authorize/" in location)
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -72,6 +75,18 @@ def installed(services_ready):
             "Submit": "Install WordPress",
         }, timeout=180)
         assert "Success!" in response.text, response.text[:2000]
+
+
+def fake_idp(**parameters):
+    """Steers the fake identity provider (tests/e2e-oidc/fake-idp/server.py) and returns its state."""
+    response = requests.get(FAKE_IDP_URL + "/control", params=parameters, timeout=30)
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+@pytest.fixture
+def fake_idp_ready(services_ready):
+    wait_for(FAKE_IDP_URL + "/control", lambda response: response.status_code == 200)
 
 
 class Admin:

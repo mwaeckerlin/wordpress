@@ -44,7 +44,10 @@ services:
       WORDPRESS_OIDC_CLIENT_ID: wordpress
       # the second phase of the run starts this container with the wrong secret
       WORDPRESS_OIDC_CLIENT_SECRET_FILE: /run/secrets/${E2E_SECRET_NAME:-oidc_client_secret}
-      WORDPRESS_OIDC_ISSUER: http://authentik:9000/application/o/wordpress/
+      # the phases of the fake identity provider name its address
+      WORDPRESS_OIDC_ISSUER: ${E2E_ISSUER:-http://authentik:9000/application/o/wordpress/}
+      WORDPRESS_OIDC_LOGIN_TYPE: ${E2E_LOGIN_TYPE:-button}
+      WORDPRESS_OIDC_DISCOVERY_TTL: ${E2E_DISCOVERY_TTL:-3600}
       # Authentik runs at a private address of the container network
       WORDPRESS_OIDC_ALLOW_INTERNAL_IDP: ${E2E_ALLOW_INTERNAL_IDP:-true}
       WORDPRESS_OIDC_LINK_BY_EMAIL: ${E2E_LINK_BY_EMAIL:-false}
@@ -126,17 +129,27 @@ services:
       authentik:
         condition: service_started
 
+  # signs ID tokens that Authentik never issues and stops answering the discovery request on demand
+  fake-idp:
+    build: fake-idp
+    labels: *labels
+    environment:
+      FAKE_IDP_ISSUER: http://fake-idp:8000
+    networks:
+      - auth-network
+
   browser:
     build: .
     labels: *labels
     environment:
       WORDPRESS_URL: http://wordpress-nginx:8080
       AUTHENTIK_URL: http://authentik:9000
+      FAKE_IDP_URL: http://fake-idp:8000
       E2E_USER: e2e-user
       E2E_USER_PASSWORD: ${E2E_USER_PASSWORD:?}
       E2E_WRONG_CLIENT_SECRET: ${E2E_WRONG_CLIENT_SECRET:?}
       E2E_CLIENT_SECRET: ${E2E_CLIENT_SECRET:?}
-      E2E_MARKERS: ${E2E_MARKERS:-not wrong_secret and not link_by_email and not no_create and not internal_idp_refused}
+      E2E_MARKERS: ${E2E_MARKERS:-not wrong_secret and not link_by_email and not no_create and not internal_idp_refused and not login_auto and not fake_idp and not discovery_wait and not discovery_hold and not discovery_after}
     networks:
       - php-network
       - auth-network

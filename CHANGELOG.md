@@ -1,5 +1,8 @@
 # Changelog
 
+- 2026-12-03 **1.0.4**
+    - `npm run test:e2e:oidc` also covers the login type `auto`, an ID token with a wrong signature, an ID token of another issuer, and the wait of 60 seconds after a failed refresh of the discovery document; a fake identity provider signs the bad tokens and stops answering the discovery request on demand, and the run moves the time of the failed refresh into the past instead of waiting
+
 - 2026-12-03 **1.0.3**
     - The login page offers «Login with OpenID Connect» beside the normal login when `WORDPRESS_OIDC_CLIENT_ID`, `WORDPRESS_OIDC_CLIENT_SECRET_FILE` and the identity provider (`WORDPRESS_OIDC_ISSUER` or its endpoints) are set; without them the site is unchanged. The README lists the settings and the redirect address to register at the identity provider
     - `npm run test:e2e:oidc` logs in through a real Authentik with Chromium: the user is created with the default role, the second login reuses it, the normal login stays, a refused client secret shows an error, the logout ends the session at Authentik, users are linked by a verified email address, no user is created when that is forbidden, a private identity provider needs the permission, and the client secret appears on no page and in no row of the options table; `npm test` runs it

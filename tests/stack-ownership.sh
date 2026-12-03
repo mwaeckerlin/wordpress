@@ -728,7 +728,7 @@ done
 OUTPUT=$(FAKE_PS=own FAKE_COMPOSE=run bash "${ROOT}/tests/run-e2e-oidc.sh" 2>&1)
 STATUS=$?
 PHASES=$(grep -c -E "^compose .* up -d --no-deps --force-recreate wordpress-php-fpm \[project=wordpress-e2e-oidc-${OWNER}\]" "${FAKE_DOCKER_LOG}")
-if [[ ${STATUS} -ne 0 && ${PHASES} -eq 4 ]]; then _pass "run_e2e_oidc_runs_every_phase_after_a_failing_phase_under_the_project_of_the_checkout"; else _fail "run_e2e_oidc_runs_every_phase_after_a_failing_phase_under_the_project_of_the_checkout" "exit ${STATUS}, phases ${PHASES}: ${OUTPUT: -300}"; fi
+if [[ ${STATUS} -ne 0 && ${PHASES} -eq 7 ]]; then _pass "run_e2e_oidc_runs_every_phase_after_a_failing_phase_under_the_project_of_the_checkout"; else _fail "run_e2e_oidc_runs_every_phase_after_a_failing_phase_under_the_project_of_the_checkout" "exit ${STATUS}, phases ${PHASES}: ${OUTPUT: -300}"; fi
 : > "${FAKE_DOCKER_LOG}"
 OUTPUT=$(FAKE_PS=own FAKE_DOWN=fail bash "${ROOT}/tests/run-e2e-oidc.sh" 2>&1)
 STATUS=$?
