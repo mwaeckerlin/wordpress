@@ -9,6 +9,9 @@ services:
       - wp-content:/app/wp-content
     networks:
       - php-network
+    # a new wp-content volume takes the files of the first container that mounts it
+    depends_on:
+      - wordpress-php-fpm
 
   wordpress-php-fpm:
     extends:

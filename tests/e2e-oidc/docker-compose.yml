@@ -1,0 +1,173 @@
+# OpenID Connect end-to-end stack of tests/run-e2e-oidc.sh, which names the compose
+# project after the checkout and generates every secret at test time. WordPress is
+# the stack of tests/e2e/docker-compose.yml with OpenID Connect switched on, the
+# identity provider is Authentik with its database, and Chromium runs the tests.
+# The browser reaches WordPress and Authentik under the same host names as
+# WordPress does, so the issuer in the tokens equals the issuer WordPress asked.
+
+# the machine queue attributes the containers, the volumes and the networks to the run that
+# started them, and the runner removes only a stack whose resources carry its owner
+x-labels: &labels
+  claude.machine-run: ${PACTA_LOCK_HOLDER_MACHINE:-}
+  wordpress.e2e-owner: ${E2E_OWNER:?run the stack through tests/run-e2e-oidc.sh}
+
+x-authentik-environment: &authentik-environment
+  AUTHENTIK_SECRET_KEY: ${E2E_AUTHENTIK_SECRET_KEY:?}
+  AUTHENTIK_POSTGRESQL__HOST: identity-database
+  AUTHENTIK_POSTGRESQL__USER: authentik
+  AUTHENTIK_POSTGRESQL__NAME: authentik
+  AUTHENTIK_POSTGRESQL__PASSWORD: ${E2E_IDENTITY_DATABASE_PASSWORD:?}
+  AUTHENTIK_BOOTSTRAP_PASSWORD: ${E2E_BOOTSTRAP_PASSWORD:?}
+  AUTHENTIK_ERROR_REPORTING__ENABLED: "false"
+  AUTHENTIK_DISABLE_UPDATE_CHECK: "true"
+  WORDPRESS_URL: http://wordpress-nginx:8080/
+  WORDPRESS_REDIRECT_URI: http://wordpress-nginx:8080/wp-admin/admin-ajax.php?action=openid-connect-authorize
+  WORDPRESS_OIDC_CLIENT_SECRET: ${E2E_CLIENT_SECRET:?}
+  E2E_USER_PASSWORD: ${E2E_USER_PASSWORD:?}
+
+services:
+
+  wordpress-nginx:
+    extends:
+      file: ../e2e/docker-compose.yml
+      service: wordpress-nginx
+    labels: *labels
+    depends_on:
+      - wordpress-php-fpm
+
+  wordpress-php-fpm:
+    extends:
+      file: ../e2e/docker-compose.yml
+      service: wordpress-php-fpm
+    labels: *labels
+    environment:
+      WORDPRESS_OIDC_CLIENT_ID: wordpress
+      # the second phase of the run starts this container with the wrong secret
+      WORDPRESS_OIDC_CLIENT_SECRET_FILE: /run/secrets/${E2E_SECRET_NAME:-oidc_client_secret}
+      WORDPRESS_OIDC_ISSUER: http://authentik:9000/application/o/wordpress/
+      # Authentik runs at a private address of the container network
+      WORDPRESS_OIDC_ALLOW_INTERNAL_IDP: ${E2E_ALLOW_INTERNAL_IDP:-true}
+      WORDPRESS_OIDC_LINK_BY_EMAIL: ${E2E_LINK_BY_EMAIL:-false}
+      WORDPRESS_OIDC_CREATE_USER: ${E2E_CREATE_USER:-true}
+    secrets:
+      - oidc_client_secret
+      - oidc_client_secret_wrong
+    networks:
+      - php-network
+      - db-network
+      - auth-network
+    depends_on:
+      wordpress-db:
+        condition: service_healthy
+
+  wordpress-db:
+    extends:
+      file: ../e2e/docker-compose.yml
+      service: wordpress-db
+    labels: *labels
+
+  wp-access-fix:
+    extends:
+      file: ../e2e/docker-compose.yml
+      service: wp-access-fix
+    labels: *labels
+
+  identity-database:
+    image: postgres:latest
+    labels: *labels
+    user: postgres:postgres
+    environment:
+      POSTGRES_USER: authentik
+      POSTGRES_PASSWORD: ${E2E_IDENTITY_DATABASE_PASSWORD:?}
+      POSTGRES_DB: authentik
+      PGDATA: /var/lib/postgresql/data
+    volumes:
+      - identity-database:/var/lib/postgresql
+    networks:
+      - identity-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U authentik -d authentik"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+
+  authentik:
+    build: authentik
+    image: ${E2E_IMAGE_AUTHENTIK:?run the stack through tests/run-e2e-oidc.sh}
+    labels: *labels
+    user: "1000:1000"
+    command: server
+    environment: *authentik-environment
+    volumes:
+      - identity-media:/media
+    networks:
+      - auth-network
+      - identity-network
+    depends_on:
+      identity-database:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "ak", "healthcheck"]
+      interval: 5s
+      timeout: 10s
+      retries: 90
+
+  authentik-worker:
+    image: ${E2E_IMAGE_AUTHENTIK:?run the stack through tests/run-e2e-oidc.sh}
+    labels: *labels
+    user: "1000:1000"
+    command: worker
+    environment: *authentik-environment
+    volumes:
+      - identity-media:/media
+    networks:
+      - identity-network
+    depends_on:
+      authentik:
+        condition: service_started
+
+  browser:
+    build: .
+    labels: *labels
+    environment:
+      WORDPRESS_URL: http://wordpress-nginx:8080
+      AUTHENTIK_URL: http://authentik:9000
+      E2E_USER: e2e-user
+      E2E_USER_PASSWORD: ${E2E_USER_PASSWORD:?}
+      E2E_WRONG_CLIENT_SECRET: ${E2E_WRONG_CLIENT_SECRET:?}
+      E2E_CLIENT_SECRET: ${E2E_CLIENT_SECRET:?}
+      E2E_MARKERS: ${E2E_MARKERS:-not wrong_secret and not link_by_email and not no_create and not internal_idp_refused}
+    networks:
+      - php-network
+      - auth-network
+
+secrets:
+  oidc_client_secret:
+    environment: E2E_CLIENT_SECRET
+  oidc_client_secret_wrong:
+    environment: E2E_WRONG_CLIENT_SECRET
+
+volumes:
+  wp-content:
+    labels: *labels
+  wp-secrets:
+    labels: *labels
+  db-data:
+    labels: *labels
+  identity-database:
+    labels: *labels
+  identity-media:
+    labels: *labels
+
+# the default network, which a service without `networks:` joins, carries the owner label too
+networks:
+  default:
+    labels: *labels
+  php-network:
+    labels: *labels
+  db-network:
+    labels: *labels
+  auth-network:
+    labels: *labels
+  identity-network:
+    labels: *labels

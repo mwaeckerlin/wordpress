@@ -1,17 +1,24 @@
 {
   "name": "@mwaeckerlin/wordpress",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "workspaces": [
     "nginx",
     "php-fpm"
   ],
   "scripts": {
     "build": "docker compose build",
+    "build:doc": "plantuml -tsvg ARCHITECTURE.md",
     "start": "docker compose up --build --force-recreate --remove-orphans",
     "start:daemon": "docker compose up -d --build --force-recreate --remove-orphans",
     "start:dev": "docker compose up --build --force-recreate --remove-orphans",
     "stop": "docker compose down",
-    "test": "npm --prefix nginx test && npm --prefix php-fpm test && npm run test:image",
-    "test:image": "npm --prefix nginx run build && npm --prefix php-fpm run build && bash tests/image-contract.sh mwaeckerlin/wordpress-nginx mwaeckerlin/wordpress-php-fpm"
+    "test": "npm run test:docs && npm run test:compose && npm --prefix nginx test && npm --prefix php-fpm test && npm run test:image && npm run test:ownership && npm run test:unprivileged && npm run test:e2e && npm run test:e2e:oidc",
+    "test:docs": "bash tests/docs-contract.sh",
+    "test:compose": "bash tests/compose-contract.sh",
+    "test:e2e": "bash tests/run-e2e.sh",
+    "test:e2e:oidc": "bash tests/run-e2e-oidc.sh",
+    "test:image": "bash tests/image-check.sh image",
+    "test:ownership": "bash tests/stack-ownership.sh",
+    "test:unprivileged": "bash tests/unprivileged-contract.sh"
   }
 }

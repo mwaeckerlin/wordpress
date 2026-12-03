@@ -1,0 +1,63 @@
+version: 1
+metadata:
+  name: WordPress end to end
+entries:
+  # the email address is verified for the users whose attribute email_verified is true
+  - model: authentik_providers_oauth2.scopemapping
+    id: wordpress-email
+    identifiers:
+      name: WordPress email
+    attrs:
+      scope_name: email
+      expression: |
+        return {
+            "email": request.user.email,
+            "email_verified": bool(request.user.attributes.get("email_verified", False)),
+        }
+  - model: authentik_providers_oauth2.oauth2provider
+    id: wordpress-provider
+    identifiers:
+      name: WordPress
+    attrs:
+      client_id: wordpress
+      client_type: confidential
+      grant_types: [authorization_code]
+      client_secret: !Env WORDPRESS_OIDC_CLIENT_SECRET
+      redirect_uris:
+        - matching_mode: strict
+          url: !Env WORDPRESS_REDIRECT_URI
+      authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+      invalidation_flow: !Find [authentik_flows.flow, [slug, default-invalidation-flow]]
+      signing_key: !Find [authentik_crypto.certificatekeypair, [name, authentik Self-signed Certificate]]
+      property_mappings:
+        - !Find [authentik_providers_oauth2.scopemapping, [scope_name, openid]]
+        - !KeyOf wordpress-email
+        - !Find [authentik_providers_oauth2.scopemapping, [scope_name, profile]]
+      sub_mode: hashed_user_id
+      issuer_mode: per_provider
+      include_claims_in_id_token: true
+  - model: authentik_core.application
+    identifiers:
+      slug: wordpress
+    attrs:
+      name: WordPress
+      provider: !KeyOf wordpress-provider
+      meta_launch_url: !Env WORDPRESS_URL
+  - model: authentik_core.user
+    identifiers:
+      username: e2e-user
+    attrs:
+      name: E2E User
+      email: e2e-user@example.org
+      is_active: true
+      password: !Env E2E_USER_PASSWORD
+  - model: authentik_core.user
+    identifiers:
+      username: e2e-verified
+    attrs:
+      name: E2E Verified
+      email: e2e-verified@example.org
+      is_active: true
+      password: !Env E2E_USER_PASSWORD
+      attributes:
+        email_verified: true

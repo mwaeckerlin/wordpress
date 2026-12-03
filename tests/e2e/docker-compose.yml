@@ -1,0 +1,107 @@
+# E2E stack: both images of this project as the top-level docker-compose.yml
+# wires them, with a MariaDB database, plus a pytest test-runner. The images
+# are built from the submodules of this project under the tags that
+# tests/run-e2e.sh and tests/image-check.sh give them for this checkout; nothing
+# is published on the host, the test-runner reaches nginx inside the network.
+#
+# The test-runner sits on the php-network only, the network of nginx, so it
+# also proves that nothing there reaches the database.
+#
+# The project name comes from tests/run-e2e.sh. The machine queue attributes the
+# containers, the volumes and the networks to the run that started them, and the
+# runner removes only a stack whose resources carry its owner.
+x-labels: &labels
+  claude.machine-run: ${PACTA_LOCK_HOLDER_MACHINE:-}
+  wordpress.e2e-owner: ${E2E_OWNER:?run the stack through tests/run-e2e.sh}
+
+services:
+
+  wordpress-nginx:
+    labels: *labels
+    image: ${E2E_IMAGE_NGINX:?run the stack through tests/run-e2e.sh}
+    build:
+      context: ../../nginx
+    environment:
+      PHP_FPM_HOST: wordpress-php-fpm
+    volumes:
+      - wp-content:/app/wp-content
+    networks:
+      - php-network
+    depends_on:
+      - wordpress-php-fpm
+
+  wordpress-php-fpm:
+    labels: *labels
+    image: ${E2E_IMAGE_PHP:?run the stack through tests/run-e2e.sh}
+    build:
+      context: ../../php-fpm
+    environment:
+      WORDPRESS_DB_HOST: wordpress-db
+      WORDPRESS_DB_PASSWORD: e2e-database-password
+    volumes:
+      - wp-content:/app/wp-content
+      - wp-secrets:/app/wp-secrets
+    networks:
+      - php-network
+      - db-network
+    depends_on:
+      wordpress-db:
+        condition: service_healthy
+
+  wordpress-db:
+    labels: *labels
+    image: mariadb
+    user: mysql
+    environment:
+      MYSQL_DATABASE: wordpress
+      MYSQL_USER: wordpress
+      MYSQL_PASSWORD: e2e-database-password
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    volumes:
+      - db-data:/var/lib/mysql
+    networks:
+      - db-network
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 2s
+      timeout: 5s
+      retries: 90
+
+  wp-access-fix:
+    labels: *labels
+    image: mwaeckerlin/allow-write-access
+    volumes:
+      - wp-content:/app/wp-content
+      - wp-secrets:/app/wp-secrets
+
+  test-runner:
+    labels: *labels
+    build:
+      context: .
+    environment:
+      WORDPRESS_URL: http://wordpress-nginx:8080
+      STATE_DIR: /state
+    volumes:
+      - state:/state
+    networks:
+      - php-network
+    command: ["pytest", "-v", "--tb=short", "test_wordpress.py"]
+
+volumes:
+  wp-content:
+    labels: *labels
+  wp-secrets:
+    labels: *labels
+  db-data:
+    labels: *labels
+  state:
+    labels: *labels
+
+# the default network, which a service without `networks:` joins, carries the owner label too
+networks:
+  default:
+    labels: *labels
+  php-network:
+    labels: *labels
+  db-network:
+    labels: *labels
